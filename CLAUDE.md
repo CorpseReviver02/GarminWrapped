@@ -33,8 +33,9 @@ Next.js 16 (App Router), React 19, TypeScript 5.6, Tailwind 4, Papa Parse, html-
 app/page.tsx            dashboard UI + controls; derives focus-year data with useMemo
 app/globals.css         design tokens (@theme), .display, .press, roll + stage keyframes
 components/
-  MonthlyBars.tsx       HTML monthly bar chart, fixed height, bars scale on transform
-  YearStrip.tsx         365-tick "every day of the year" strip, best streak in the accent
+  MonthlyBars.tsx       HTML monthly bar chart, stacked by sport, fixed height, bars scale on transform
+  YearStrip.tsx         365-tick "every day of the year" strip, ticks by sport, best streak underlined
+  sports.ts             sport key → label and Tailwind colour classes
   RollingNumber.tsx     per-digit number roll on value change (year/unit switch)
   StoryMode.tsx         full-screen story overlay: palettes, motifs, scene rendering, image export
 scripts/validate.ts     numbers check against samples/ (see Validation)
@@ -47,7 +48,7 @@ lib/                    pure logic only — no React
   metrics.ts            computeMetrics for a set of activity rows
   wellness.ts           sleep + steps mapping and metrics
   compare.ts            partitionByYear, yearsPresent, compareYears
-  trends.ts             computeTrends: monthly points, daily seconds + best streak, pace halves, longest-run growth
+  trends.ts             computeTrends: monthly points, daily seconds + main sport + best streak, pace halves, longest-run growth
   detect.ts             detectCsvKind: activities / sleep / steps / unknown
   format.ts             duration, pace, distance formatting
   copy.ts               stable, seeded flavor text
@@ -74,13 +75,13 @@ New logic belongs in `lib/` as pure functions; `page.tsx` wires it to the UI.
 
 ## Design system — "spend boldness in one place"
 
-Direction (from the charles-unslop / polish / color-analysis / ux-animation pass, Nov 2026): the year reads like a race result. One finish number, a timing strip, splits by month, a printed receipt. Style: Swiss grid.
+Direction (Nov 2026): the year reads like a race result. One finish number, a timing strip, splits by month, a printed receipt. Style: Swiss grid on deep navy, with colour carried by the data: each sport keeps one colour everywhere.
 
-- **Dashboard** is the analytical surface. Graphite ramp in OKLCH (H 250, C up to 0.012) as Tailwind tokens: `page`, `card`, `raised`, `ink`, `ink-2`, `ink-3`, `line` (white at 8%). One accent, amber `oklch(0.8 0.15 75)` (`accent`; text on it is `accent-ink`): the primary button, the chart peak, the best streak. Status hues: `good` (H 150), `bad` (H 30). No gradients, glows, icon tiles, uppercase eyebrows or per-sport colours on the dashboard.
+- **Dashboard** is the analytical surface. Navy ramp in OKLCH (H 262) as Tailwind tokens: `page`, `card`, `raised`, `ink`, `ink-2`, `ink-3`, `line` (white at 10%). Sport colours are peers at about L 0.78, C 0.14: `run` (coral, H 32), `bike` (gold, H 85), `swim` (sky, H 232), `other` (mint, H 158). `components/sports.ts` maps a sport to its classes; use it, not new colours. They appear in the hero split bar, the day strip, the stacked monthly bars, the selected sport toggle, and the dots in the table and Big days. The primary button and selected toggles are `ink` on navy. Status hues: `good` (H 158), `bad` (H 25). No gradients, glows, icon tiles or uppercase eyebrows on the dashboard.
 - Type: Archivo. Interface text 400–600, sentence case. `.display` (68% width, weight 800) only for the hero number, the empty-state headline and story headlines. Numbers are tabular everywhere.
 - One number format (`toLocaleString`), one duration format (`formatSecondsHuman`, e.g. `97h 12m`; year totals `436 h`).
 - One primary button per view: "Choose CSV" on Activities before data, "Play your year" after.
-- **Story mode** is the bold surface: one single-hue field per scene, all from one OKLCH recipe (`field(h)` in StoryMode.tsx, same L/C stops, only the hue moves): ember, gold, moss, tide, dusk, rose, plus `night` (graphite + amber) for the receipt. A giant lucide motif behind the type (centered on mobile, corner-bleed from `sm`), left-aligned `.display` headline with `clamp()` sizing. `page.tsx` supplies `StoryScene` data; `StoryMode.tsx` owns the look. No sparkle icons.
+- **Story mode** is the bold surface: one single-hue field per scene, all from one OKLCH recipe (`field(h)` in StoryMode.tsx, same L/C stops, only the hue moves): ember, gold, moss, tide, dusk, rose, plus `night` (navy + gold) for the receipt. A giant lucide motif behind the type (centered on mobile, corner-bleed from `sm`), left-aligned `.display` headline with `clamp()` sizing. `page.tsx` supplies `StoryScene` data; `StoryMode.tsx` owns the look. No sparkle icons.
 - Motion: `--ease-out` for enter/exit, `--ease-in-out` for on-screen resizes. Press is `.press` (scale 0.97, 150 ms). Chart bars resize on `transform`, 300 ms. Numbers roll only the changed digits. Story scenes stagger eyebrow, headline, caption 80 ms apart over 500 ms. Keyboard scene jumps are instant; rail clicks scroll smoothly unless reduced motion is on. Everything has a `prefers-reduced-motion` path.
 - The two surfaces are separate design systems. Don't merge them or carry story-mode art into the dashboard grid.
 - The `StoryMode` overlay renders outside the `pageRef` div so "Save image" never captures it. Keep it there. Elements with `data-no-capture="true"` (controls, recap picker, files) are left out of the page image.
@@ -113,7 +114,7 @@ Expected values from the combined 2024–2025 Activities export (883 rows: 398 i
 | Highest point | 6,123 ft | 9,591 ft |
 | Best streak | 24 days | 16 days |
 
-The 2025 streak read 28 before Nov 2026 because computeMetrics keyed days by UTC; in Denver, evening sessions bridged gaps. The true local streak is 16 (Oct 4–19). Sport toggle: 2024 offers All/Run/Bike/Other; 2025 offers All/Run/Bike/Swim/Other. `detectCsvKind` should return activities, sleep, and steps for the three export types. Sleep25: 52 weeks, 78.5 average. Steps25: 3,763,877 total.
+The 2025 streak read 28 before Nov 2026 because computeMetrics keyed days by UTC; in Denver, evening sessions bridged gaps. The true local streak is 16 (Oct 4–19). Sport toggle: 2024 offers All/Run/Bike/Other; 2025 offers All/Run/Bike/Swim/Other. `detectCsvKind` should return activities, sleep, and steps for the three export types (2025 and 2026YTD files). Garmin's "Indoor Cross Country Skiing" is a SkiErg, in metres: before Nov 2026 it was read as miles and added about 1,250 mi to Nov 2026. Sleep25: 52 weeks, 78.5 average. Steps25: 3,763,877 total.
 
 ## Working agreements
 

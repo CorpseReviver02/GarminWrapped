@@ -33,17 +33,17 @@ export type StoryScene = {
 
 type Palette = { bg: string; accent: string };
 
-// Peers: same L and C per stop, only the hue moves. 'night' is the receipt: graphite + amber.
+// Peers: same L and C per stop, only the hue moves. 'night' is the receipt: the dashboard's navy + gold.
 const field = (h: number, c = 1) =>
-  `linear-gradient(170deg in oklch, oklch(0.17 ${0.035 * c} ${h}) 0%, oklch(0.33 ${0.1 * c} ${h}) 68%, oklch(0.45 ${0.13 * c} ${h}) 100%)`;
+  `linear-gradient(170deg in oklch, oklch(0.2 ${0.06 * c} ${h}) 0%, oklch(0.36 ${0.15 * c} ${h}) 66%, oklch(0.47 ${0.18 * c} ${h}) 100%)`;
 const PALETTES: Record<PaletteKey, Palette> = {
-  ember: { bg: field(45),  accent: 'oklch(0.88 0.09 55)' },
-  gold:  { bg: field(80),  accent: 'oklch(0.9 0.1 85)' },
-  moss:  { bg: field(140), accent: 'oklch(0.9 0.1 135)' },
-  tide:  { bg: field(220), accent: 'oklch(0.9 0.07 215)' },
-  dusk:  { bg: field(262), accent: 'oklch(0.88 0.06 262)' },
-  rose:  { bg: field(18),  accent: 'oklch(0.88 0.07 18)' },
-  night: { bg: field(250, 0.12), accent: 'oklch(0.8 0.15 75)' },
+  ember: { bg: field(45),  accent: 'oklch(0.88 0.12 60)' },
+  gold:  { bg: field(80),  accent: 'oklch(0.92 0.13 92)' },
+  moss:  { bg: field(150, 0.75), accent: 'oklch(0.9 0.13 150)' },
+  tide:  { bg: field(225), accent: 'oklch(0.9 0.1 215)' },
+  dusk:  { bg: field(275), accent: 'oklch(0.88 0.09 280)' },
+  rose:  { bg: field(10),  accent: 'oklch(0.88 0.1 15)' },
+  night: { bg: field(262, 0.5), accent: 'oklch(0.82 0.14 85)' },
 };
 
 const MOTIF_ICONS: Record<MotifKey, LucideIcon> = {

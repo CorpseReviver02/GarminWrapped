@@ -11,14 +11,15 @@ import { parseCsvFile, PAPA_ROWS_CONFIG } from '../lib/parse';
 import { detectCsvKind } from '../lib/detect';
 import { formatSecondsHuman, formatDurationMinutesToHuman, formatPacePerUnit, formatSwimPacePer100m } from '../lib/format';
 import { getLongestTypeLabel, getHighestEffortLabel } from '../lib/copy';
-import { buildActivityIndexMap, unitHintFromHeaderDistance, unitHintFromHeaderElev, mapActivityRowsByIndex } from '../lib/activity-columns';
+import { buildActivityIndexMap, unitHintFromHeaderDistance, unitHintFromHeaderElev, mapActivityRowsByIndex, canonicalizeActivityType } from '../lib/activity-columns';
 import { computeMetrics } from '../lib/metrics';
 import { mapSleepRowsByIndex, computeSleepMetrics, mapStepsRowsByIndex, computeStepsMetrics } from '../lib/wellness';
 import { MARATHON_MI, EVEREST_FT, FEET_PER_STEP } from '../lib/constants';
 import { compareYears, partitionByYear, yearsPresent } from '../lib/compare';
 import type { YearComparison, MetricDelta } from '../lib/compare';
 import { computeTrends } from '../lib/trends';
-import type { TrendMetrics } from '../lib/trends';
+import type { TrendMetrics, SportKey } from '../lib/trends';
+import { SPORTS, sportOfType } from '../components/sports';
 import MonthlyBars from '../components/MonthlyBars';
 import YearStrip from '../components/YearStrip';
 import RollingNumber from '../components/RollingNumber';
@@ -55,10 +56,12 @@ const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June', 'J
 type Sport = 'all' | 'run' | 'bike' | 'swim' | 'other';
 
 const BTN = 'press inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg text-sm font-medium whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-2 focus-visible:ring-offset-2 focus-visible:ring-offset-page disabled:opacity-50 disabled:cursor-not-allowed';
-const BTN_PRIMARY = `${BTN} bg-accent text-accent-ink hover:bg-[oklch(0.84_0.14_75)]`;
-const BTN_SECONDARY = `${BTN} bg-raised text-ink border border-line hover:bg-[oklch(0.29_0.01_250)]`;
+const BTN_PRIMARY = `${BTN} bg-ink text-page hover:bg-ink-2`;
+const BTN_SECONDARY = `${BTN} bg-raised text-ink border border-line hover:bg-[oklch(0.32_0.045_262)]`;
 const SEG = 'inline-flex items-center rounded-lg bg-card border border-line p-1';
 const SEG_ITEM = 'h-8 px-3 rounded-md text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-2';
+const SEG_ON = 'bg-ink text-page';
+const SEG_OFF = 'text-ink-3 hover:text-ink';
 
 export default function Home() {
   const [unitSystem, setUnitSystem] = useState<UnitSystem | null>(null);
@@ -300,18 +303,41 @@ export default function Home() {
   // Fall back to "All" if the selected sport has no data for this year.
   const effectiveTrendSport: Sport = trendSportOptions.some((o) => o.key === trendSport) ? trendSport : 'all';
 
+  // Swim distance in miles is whatever the all-sport total has beyond run, bike and other.
+  const swimMiByMonth = trends ? trends.monthly.map((p) => Math.max(0, p.distanceMi - p.runMi - p.bikeMi - p.otherMi)) : [];
+
   const trendChart = trends
     ? (() => {
         const mo = trends.monthly;
+        const one = (key: SportKey, values: number[]) => [{ key, values }];
         switch (effectiveTrendSport) {
-          case 'run':   return { values: mo.map((p) => toDist(p.runMi)),      unit: distUnit, title: 'Running by month' };
-          case 'bike':  return { values: mo.map((p) => toDist(p.bikeMi)),     unit: distUnit, title: 'Cycling by month' };
-          case 'swim':  return { values: mo.map((p) => p.swimMeters),         unit: 'm',      title: 'Swimming by month' };
-          case 'other': return { values: mo.map((p) => toDist(p.otherMi)),    unit: distUnit, title: 'Everything else by month' };
-          default:      return { values: mo.map((p) => toDist(p.distanceMi)), unit: distUnit, title: 'Distance by month' };
+          case 'run':   return { series: one('run', mo.map((p) => toDist(p.runMi))),     unit: distUnit, title: 'Running by month' };
+          case 'bike':  return { series: one('bike', mo.map((p) => toDist(p.bikeMi))),   unit: distUnit, title: 'Cycling by month' };
+          case 'swim':  return { series: one('swim', mo.map((p) => p.swimMeters)),       unit: 'm',      title: 'Swimming by month' };
+          case 'other': return { series: one('other', mo.map((p) => toDist(p.otherMi))), unit: distUnit, title: 'Everything else by month' };
+          default:      return {
+            series: [
+              { key: 'run' as const,   values: mo.map((p) => toDist(p.runMi)) },
+              { key: 'bike' as const,  values: mo.map((p) => toDist(p.bikeMi)) },
+              { key: 'swim' as const,  values: swimMiByMonth.map(toDist) },
+              { key: 'other' as const, values: mo.map((p) => toDist(p.otherMi)) },
+            ],
+            unit: distUnit, title: 'Distance by month',
+          };
         }
       })()
     : null;
+
+  /* -------- Distance split by sport (hero bar + legend) -------- */
+  const sportSplit = trendTotals
+    ? ([
+        { key: 'run', mi: trendTotals.run },
+        { key: 'bike', mi: trendTotals.bike },
+        { key: 'swim', mi: swimMiByMonth.reduce((a, b) => a + b, 0) },
+        { key: 'other', mi: trendTotals.other },
+      ] as Array<{ key: SportKey; mi: number }>).filter((x) => x.mi > 0.05)
+    : [];
+  const splitTotal = sportSplit.reduce((a, b) => a + b.mi, 0);
 
   /* -------- By-sport table: run/bike/swim, then other top types -------- */
   const sportRows = m
@@ -446,7 +472,7 @@ export default function Home() {
         <button
           key={u} type="button" role="radio" aria-checked={unitSystem === u}
           onClick={() => setUnitSystem(u)}
-          className={`${SEG_ITEM} ${unitSystem === u ? 'bg-raised text-ink' : 'text-ink-3 hover:text-ink'}`}
+          className={`${SEG_ITEM} ${unitSystem === u ? SEG_ON : SEG_OFF}`}
         >
           {u === 'imperial' ? 'mi, ft' : 'km, m'}
         </button>
@@ -479,6 +505,7 @@ export default function Home() {
   );
 
   const cardCls = 'rounded-2xl bg-card border border-line p-5 sm:p-6';
+  const sportDot = (type: string) => <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${SPORTS[sportOfType(canonicalizeActivityType(type))].bg}`} aria-hidden />;
   const h2Cls = 'text-lg font-medium text-ink';
 
   return (
@@ -498,7 +525,7 @@ export default function Home() {
                     <button
                       key={y} type="button" role="radio" aria-checked={y === focusYear}
                       onClick={() => setFocusYear(y)}
-                      className={`${SEG_ITEM} tabular-nums ${y === focusYear ? 'bg-raised text-ink' : 'text-ink-3 hover:text-ink'}`}
+                      className={`${SEG_ITEM} tabular-nums ${y === focusYear ? SEG_ON : SEG_OFF}`}
                     >
                       {y}
                     </button>
@@ -545,6 +572,24 @@ export default function Home() {
                     {m.earthPercent.toFixed(1)}% of the way around Earth
                     {comparison && <>. <Delta delta={comparison.deltas.totalDistanceMi} priorYear={comparison.priorYear} /></>}
                   </p>
+                  {splitTotal > 0 && (
+                    <div className="mt-6 max-w-xl">
+                      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+                        {sportSplit.map((x) => (
+                          <div key={x.key} className={`${SPORTS[x.key].bg} transition-[flex-grow] duration-300 ease-[var(--ease-in-out)] motion-reduce:transition-none`} style={{ flexGrow: x.mi, flexBasis: 0 }} />
+                        ))}
+                      </div>
+                      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+                        {sportSplit.map((x) => (
+                          <li key={x.key} className="flex items-center gap-2">
+                            <span className={`h-2.5 w-2.5 rounded-full ${SPORTS[x.key].bg}`} aria-hidden />
+                            <span className="text-ink">{SPORTS[x.key].label}</span>
+                            <span className="text-ink-3">{dist(x.mi)}, {x.mi / splitTotal < 0.005 ? '<1' : Math.round((x.mi / splitTotal) * 100)}%</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
                 <dl className="lg:col-span-5 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-2">
                   {[
@@ -577,11 +622,11 @@ export default function Home() {
                     <p className="text-sm text-ink-2">
                       {trends.daily.filter((s) => s > 0).length} active days
                       {m.longestStreak && m.longestStreak.lengthDays > 1 && (
-                        <>. Best streak <span className="text-accent font-medium">{m.longestStreak.lengthDays} days</span>, {m.longestStreak.start} – {m.longestStreak.end}</>
+                        <>. Best streak <span className="text-ink font-semibold">{m.longestStreak.lengthDays} days</span>, {m.longestStreak.start} – {m.longestStreak.end}</>
                       )}
                     </p>
                   </div>
-                  <YearStrip daily={trends.daily} streak={trends.bestStreak} />
+                  <YearStrip daily={trends.daily} dailySport={trends.dailySport} streak={trends.bestStreak} />
                 </section>
               )}
 
@@ -596,7 +641,7 @@ export default function Home() {
                           <button
                             key={o.key} type="button" role="radio" aria-checked={o.key === effectiveTrendSport}
                             onClick={() => setTrendSport(o.key)}
-                            className={`${SEG_ITEM} ${o.key === effectiveTrendSport ? 'bg-raised text-ink' : 'text-ink-3 hover:text-ink'}`}
+                            className={`${SEG_ITEM} ${o.key === effectiveTrendSport ? (o.key === 'all' ? SEG_ON : `${SPORTS[o.key].bg} text-page`) : SEG_OFF}`}
                           >
                             {o.label}
                           </button>
@@ -604,7 +649,7 @@ export default function Home() {
                       </div>
                     )}
                   </div>
-                  <MonthlyBars values={trendChart.values} unitLabel={trendChart.unit} />
+                  <MonthlyBars series={trendChart.series} unitLabel={trendChart.unit} />
                   <dl className="mt-8 grid gap-6 sm:grid-cols-3">
                     <div>
                       <dt className="text-sm text-ink-3">Run pace, first half to second</dt>
@@ -654,8 +699,8 @@ export default function Home() {
                         {sportRows.map((r) => (
                           <tr key={r.name} className="align-top">
                             <th scope="row" className="px-4 sm:px-5 py-4 font-medium text-ink">
-                              {r.name}
-                              {r.longest && <span className="mt-1 block text-xs font-normal text-ink-3 [text-wrap:pretty]">Longest: {r.longest}</span>}
+                              <span className="flex items-center gap-2.5"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${SPORTS[sportOfType(r.name)].bg}`} aria-hidden />{r.name}</span>
+                              {r.longest && <span className="mt-1 block pl-5 text-xs font-normal text-ink-3 [text-wrap:pretty]">Longest: {r.longest}</span>}
                             </th>
                             <td className="px-3 py-4 text-right">{num(r.sessions)}</td>
                             <td className="px-3 py-4 text-right whitespace-nowrap">{r.distance}</td>
@@ -675,14 +720,14 @@ export default function Home() {
                 <div className="grid gap-4 md:grid-cols-3">
                   {m.longestActivity && (
                     <article className={cardCls}>
-                      <p className="text-sm text-ink-3">Longest activity, {m.longestActivity.date}</p>
+                      <p className="flex items-center gap-2 text-sm text-ink-3">{sportDot(m.longestActivity.type)}Longest activity, {m.longestActivity.date}</p>
                       <p className="mt-3 text-[1.75rem] leading-8 font-medium tracking-tight">{formatSecondsHuman(m.longestActivity.durationSeconds)}</p>
                       <p className="mt-2 text-sm text-ink-2 [text-wrap:pretty]">{m.longestActivity.title}{m.longestActivity.calories ? `, ${num(m.longestActivity.calories)} kcal` : ''}</p>
                     </article>
                   )}
                   {m.highestCalorie && (
                     <article className={cardCls}>
-                      <p className="text-sm text-ink-3">Biggest burn, {m.highestCalorie.date}</p>
+                      <p className="flex items-center gap-2 text-sm text-ink-3">{sportDot(m.highestCalorie.type)}Biggest burn, {m.highestCalorie.date}</p>
                       <p className="mt-3 text-[1.75rem] leading-8 font-medium tracking-tight">{num(m.highestCalorie.calories)} kcal</p>
                       <p className="mt-2 text-sm text-ink-2 [text-wrap:pretty]">{m.highestCalorie.title}{m.highestCalorie.durationSeconds ? `, ${formatSecondsHuman(m.highestCalorie.durationSeconds)}` : ''}</p>
                     </article>

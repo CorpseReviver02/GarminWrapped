@@ -1,19 +1,24 @@
 @import "tailwindcss";
 
-/* Dashboard tokens: graphite ramp (H 250, C ≤ 0.012), one amber accent, status hues fitted to it.
+/* Dashboard tokens: deep navy ramp (H 260) with bright ink for contrast, and four sport
+   colours as peers (close L and C, only the hue moves). The primary action is ink on navy.
    Story mode owns its own palettes in components/StoryMode.tsx. */
 @theme {
-  --color-page: oklch(0.17 0.008 250);
-  --color-card: oklch(0.205 0.008 250);
-  --color-raised: oklch(0.255 0.009 250);
-  --color-ink: oklch(0.95 0.005 250);
-  --color-ink-2: oklch(0.82 0.01 250);
-  --color-ink-3: oklch(0.72 0.012 250);
-  --color-line: rgb(255 255 255 / 0.08);
-  --color-accent: oklch(0.8 0.15 75);
-  --color-accent-ink: oklch(0.2 0.03 75);
-  --color-good: oklch(0.78 0.12 150);
-  --color-bad: oklch(0.72 0.13 30);
+  --color-page: oklch(0.165 0.03 262);
+  --color-card: oklch(0.215 0.036 262);
+  --color-raised: oklch(0.28 0.042 262);
+  --color-ink: oklch(0.975 0.006 262);
+  --color-ink-2: oklch(0.86 0.02 262);
+  --color-ink-3: oklch(0.76 0.03 262);
+  --color-line: rgb(255 255 255 / 0.1);
+
+  --color-run: oklch(0.76 0.15 32);
+  --color-bike: oklch(0.82 0.14 85);
+  --color-swim: oklch(0.76 0.13 232);
+  --color-other: oklch(0.8 0.14 158);
+
+  --color-good: oklch(0.82 0.14 158);
+  --color-bad: oklch(0.74 0.15 25);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
