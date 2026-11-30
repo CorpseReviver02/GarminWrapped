@@ -21,6 +21,8 @@ export type MonthlyPoint = {
 
 export type TrendMetrics = {
   monthly: MonthlyPoint[];           // length 12, Jan..Dec
+  daily: number[];                   // seconds per day of the year (365/366), index 0 = Jan 1
+  bestStreak: { start: number; end: number } | null; // day indices into `daily`, inclusive
   activeMonths: number;              // months with >= 1 session
   busiestMonth: { monthIdx: number; distanceMi: number; seconds: number } | null;
   mostImprovedMonth: { monthIdx: number; deltaDistanceMi: number } | null;
@@ -50,6 +52,11 @@ export function computeTrends(
 
   let h1RunMi = 0, h1RunSec = 0, h2RunMi = 0, h2RunSec = 0;
 
+  const firstDated = rows.map((r) => parseDateWithLocale(r['Date'])).find((d): d is Date => d != null);
+  const year = firstDated ? firstDated.getFullYear() : new Date().getFullYear();
+  const yearDays = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
+  const daily: number[] = Array.from({ length: yearDays }, () => 0);
+
   for (const row of rows) {
     const date = parseDateWithLocale(row['Date']);
     if (!date) continue;
@@ -63,6 +70,10 @@ export function computeTrends(
     pt.distanceMi += distMi;
     pt.seconds += seconds;
     pt.sessions += 1;
+
+    const dayIdx = Math.round((Date.UTC(date.getFullYear(), mIdx, date.getDate()) - Date.UTC(year, 0, 1)) / 86400000);
+    // A session of 0 s still marks the day as active.
+    if (dayIdx >= 0 && dayIdx < yearDays) daily[dayIdx] = (daily[dayIdx] ?? 0) + Math.max(seconds, 1);
 
     if (type === 'Running') {
       pt.runMi += distMi;
@@ -128,8 +139,22 @@ export function computeTrends(
   }
   const grewBy = earliestMi != null && peakMi > earliestMi ? peakMi - earliestMi : null;
 
+  // Longest run of consecutive active days (first one wins on ties, like computeMetrics).
+  let bestStreak: TrendMetrics['bestStreak'] = null;
+  let runStart = -1;
+  for (let i = 0; i <= yearDays; i++) {
+    const active = i < yearDays && (daily[i] ?? 0) > 0;
+    if (active && runStart < 0) runStart = i;
+    if (!active && runStart >= 0) {
+      if (!bestStreak || i - 1 - runStart > bestStreak.end - bestStreak.start) bestStreak = { start: runStart, end: i - 1 };
+      runStart = -1;
+    }
+  }
+
   return {
     monthly,
+    daily,
+    bestStreak,
     activeMonths,
     busiestMonth,
     mostImprovedMonth,
