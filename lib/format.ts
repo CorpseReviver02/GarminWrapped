@@ -2,31 +2,7 @@
 
 import type { UnitSystem } from './types';
 
-export function formatDurationLong(totalSeconds: number): string {
-  let s = Math.round(totalSeconds);
-  const days = Math.floor(s / 86400); s -= days * 86400;
-  const hours = Math.floor(s / 3600); s -= hours * 3600;
-  const minutes = Math.floor(s / 60);
-  const parts: string[] = [];
-  if (days) parts.push(`${days} day${days !== 1 ? 's' : ''}`);
-  if (hours) parts.push(`${hours}hrs`);
-  if (minutes || (!days && !hours)) parts.push(`${minutes}m`);
-  return parts.join(' ');
-}
-
-export function formatDurationHMS(totalSeconds: number): string {
-  let s = Math.round(totalSeconds);
-  const hours = Math.floor(s / 3600); s -= hours * 3600;
-  const minutes = Math.floor(s / 60); s -= minutes * 60;
-  const seconds = s;
-  const parts: string[] = [];
-  if (hours) parts.push(`${hours}hrs`);
-  if (minutes) parts.push(`${minutes}m`);
-  if (seconds || (!hours && !minutes)) parts.push(`${seconds}s`);
-  return parts.join(' ');
-}
-
-/** Human-ish duration for Instagram slides + Sleep cards (e.g., 7h 31m).
+/** The one duration format (e.g., 7h 31m).
  *  Rounds the total first so a 59.6-minute remainder can never render as "60m". */
 export function formatDurationMinutesToHuman(totalMinutes: number): string {
   const mins = Math.max(0, Math.round(totalMinutes || 0));
@@ -36,7 +12,7 @@ export function formatDurationMinutesToHuman(totalMinutes: number): string {
   return `${m}m`;
 }
 
-/** Human-ish duration from seconds for Instagram slides (e.g., 1h 05m). */
+/** Same format from seconds (e.g., 97h 12m). */
 export function formatSecondsHuman(totalSeconds: number): string {
   const mins = Math.max(0, Math.round((totalSeconds || 0) / 60));
   return formatDurationMinutesToHuman(mins);

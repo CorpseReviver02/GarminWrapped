@@ -1,20 +1,20 @@
 // components/StoryMode.tsx — Full-screen "Play your year" recap.
-// An iconic, wrapped-style sequence: one stat per scene, a blown-up sport/stat motif
-// behind giant type on a bold per-scene color field. The dashboard supplies the content
-// (scenes); this component owns the look — palettes, motifs, and motion.
+// One stat per scene: a blown-up sport/stat motif behind condensed bib-number type on a
+// single-hue field. Every field shares one lightness/chroma recipe, so scenes read as a set.
+// The dashboard supplies the content (scenes); this component owns the look and motion.
 
 import { useEffect, useRef, useState } from 'react';
 import {
   X, ChevronDown, Download,
-  Sparkles, Route, Timer, TrendingUp, Gauge, Flame, Mountain,
+  Flag, Receipt, Route, Timer, TrendingUp, Gauge, Flame, Mountain,
   Footprints, Moon, Trophy, Bike, Activity, Waves, Dumbbell,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import * as htmlToImage from 'html-to-image';
 
-export type PaletteKey = 'ember' | 'violet' | 'abyss' | 'lime' | 'rose' | 'gold' | 'indigo';
+export type PaletteKey = 'ember' | 'gold' | 'moss' | 'tide' | 'dusk' | 'rose' | 'night';
 export type MotifKey =
-  | 'sparkles' | 'route' | 'timer' | 'trending' | 'gauge' | 'flame' | 'mountain'
+  | 'flag' | 'receipt' | 'route' | 'timer' | 'trending' | 'gauge' | 'flame' | 'mountain'
   | 'footprints' | 'moon' | 'trophy' | 'bike' | 'run' | 'swim' | 'strength' | 'hike' | 'rower';
 
 export type StoryStat = { label: string; value: string };
@@ -31,20 +31,23 @@ export type StoryScene = {
   stats?: StoryStat[];
 };
 
-type Palette = { bg: string; accent: string; glow: string };
+type Palette = { bg: string; accent: string };
 
+// Peers: same L and C per stop, only the hue moves. 'night' is the receipt: graphite + amber.
+const field = (h: number, c = 1) =>
+  `linear-gradient(170deg in oklch, oklch(0.17 ${0.035 * c} ${h}) 0%, oklch(0.33 ${0.1 * c} ${h}) 68%, oklch(0.45 ${0.13 * c} ${h}) 100%)`;
 const PALETTES: Record<PaletteKey, Palette> = {
-  ember:  { bg: 'linear-gradient(165deg, #190a07 0%, #7c2d12 58%, #c2410c 100%)', accent: '#fdba74', glow: 'rgba(251,146,60,0.45)' },
-  violet: { bg: 'linear-gradient(165deg, #0d0a2b 0%, #4c1d95 58%, #7c3aed 100%)', accent: '#c4b5fd', glow: 'rgba(167,139,250,0.45)' },
-  abyss:  { bg: 'linear-gradient(165deg, #021a24 0%, #0e7490 58%, #06b6d4 100%)', accent: '#67e8f9', glow: 'rgba(34,211,238,0.40)' },
-  lime:   { bg: 'linear-gradient(165deg, #0a1f0a 0%, #166534 58%, #65a30d 100%)', accent: '#bef264', glow: 'rgba(163,230,53,0.40)' },
-  rose:   { bg: 'linear-gradient(165deg, #1a0712 0%, #9f1239 58%, #e11d48 100%)', accent: '#fda4af', glow: 'rgba(244,63,94,0.42)' },
-  gold:   { bg: 'linear-gradient(165deg, #1a1405 0%, #a16207 58%, #eab308 100%)', accent: '#fde68a', glow: 'rgba(234,179,8,0.40)' },
-  indigo: { bg: 'linear-gradient(165deg, #070b1f 0%, #1e3a8a 58%, #2563eb 100%)', accent: '#93c5fd', glow: 'rgba(59,130,246,0.42)' },
+  ember: { bg: field(45),  accent: 'oklch(0.88 0.09 55)' },
+  gold:  { bg: field(80),  accent: 'oklch(0.9 0.1 85)' },
+  moss:  { bg: field(140), accent: 'oklch(0.9 0.1 135)' },
+  tide:  { bg: field(220), accent: 'oklch(0.9 0.07 215)' },
+  dusk:  { bg: field(262), accent: 'oklch(0.88 0.06 262)' },
+  rose:  { bg: field(18),  accent: 'oklch(0.88 0.07 18)' },
+  night: { bg: field(250, 0.12), accent: 'oklch(0.8 0.15 75)' },
 };
 
 const MOTIF_ICONS: Record<MotifKey, LucideIcon> = {
-  sparkles: Sparkles, route: Route, timer: Timer, trending: TrendingUp, gauge: Gauge,
+  flag: Flag, receipt: Receipt, route: Route, timer: Timer, trending: TrendingUp, gauge: Gauge,
   flame: Flame, mountain: Mountain, footprints: Footprints, moon: Moon, trophy: Trophy,
   bike: Bike, run: Activity, swim: Waves, strength: Dumbbell, hike: Mountain, rower: Waves,
 };
@@ -54,6 +57,8 @@ export default function StoryMode({ scenes, onClose, fileBase = 'FitnessWrapped'
   const sceneRefs = useRef<Array<HTMLElement | null>>([]);
   const [visible, setVisible] = useState<boolean[]>(() => scenes.map(() => false));
   const [activeIdx, setActiveIdx] = useState(0);
+  // Where keyboard navigation is headed; ahead of activeIdx while a jump is still settling.
+  const navIdx = useRef(0);
   const [saving, setSaving] = useState(false);
 
   // Save the scene currently in view as a PNG (the shareable artifact).
@@ -103,13 +108,15 @@ export default function StoryMode({ scenes, onClose, fileBase = 'FitnessWrapped'
         : last
           ? scenes.length - 1
           : back
-            ? Math.max(0, activeIdx - 1)
-            : Math.min(scenes.length - 1, activeIdx + 1);
-      sceneRefs.current[target]?.scrollIntoView({ behavior: 'smooth' });
+            ? Math.max(0, navIdx.current - 1)
+            : Math.min(scenes.length - 1, navIdx.current + 1);
+      navIdx.current = target;
+      // Keyboard moves are instant: people press faster than any transition finishes.
+      sceneRefs.current[target]?.scrollIntoView({ behavior: 'instant' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, activeIdx, scenes.length]);
+  }, [onClose, scenes.length]);
 
   // Move focus into the dialog on open so keyboard users start in context.
   useEffect(() => {
@@ -126,7 +133,7 @@ export default function StoryMode({ scenes, onClose, fileBase = 'FitnessWrapped'
           const idx = Number((entry.target as HTMLElement).dataset.idx);
           if (entry.isIntersecting) {
             setVisible((prev) => (prev[idx] ? prev : prev.map((v, i) => (i === idx ? true : v))));
-            if (entry.intersectionRatio >= 0.5) setActiveIdx(idx);
+            if (entry.intersectionRatio >= 0.5) { setActiveIdx(idx); navIdx.current = idx; }
           }
         }
       },
@@ -137,23 +144,22 @@ export default function StoryMode({ scenes, onClose, fileBase = 'FitnessWrapped'
   }, [scenes.length]);
 
   const scrollToScene = (idx: number) => {
-    sceneRefs.current[idx]?.scrollIntoView({ behavior: 'smooth' });
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sceneRefs.current[idx]?.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' });
   };
 
-  const pad = (n: number) => String(n).padStart(2, '0');
-
   return (
-    <div className="fixed inset-0 z-50 bg-black text-white" role="dialog" aria-modal="true" aria-label="Your year — story mode">
+    <div className="fade-in fixed inset-0 z-50 bg-black text-white" role="dialog" aria-modal="true" aria-label="Your year — story mode">
       {/* Scene counter — the sequence is real, so the count is information, not decoration. */}
-      <div className="fixed top-4 left-4 z-20 text-sm tracking-[0.3em] tabular-nums text-white/70">
-        {pad(activeIdx + 1)} <span className="text-white/35">/ {pad(scenes.length)}</span>
+      <div className="fixed top-6 left-5 z-20 text-sm tabular-nums text-white/75" aria-live="polite">
+        {activeIdx + 1} <span className="text-white/55">of {scenes.length}</span>
       </div>
 
       <button
         type="button"
         onClick={onClose}
         aria-label="Close story"
-        className="fixed top-4 right-4 z-20 h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        className="press fixed top-4 right-4 z-20 h-11 w-11 rounded-full bg-black/25 hover:bg-black/40 border border-white/15 flex items-center justify-center text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
       >
         <X className="w-5 h-5" />
       </button>
@@ -163,27 +169,33 @@ export default function StoryMode({ scenes, onClose, fileBase = 'FitnessWrapped'
         onClick={saveActiveScene}
         disabled={saving}
         aria-label="Save this scene as an image"
-        className="fixed top-4 right-[3.75rem] z-20 h-10 px-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center gap-2 text-white text-xs font-medium transition disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        className="press fixed top-4 right-[4.25rem] z-20 h-11 px-4 rounded-full bg-black/25 hover:bg-black/40 border border-white/15 flex items-center gap-2 text-white text-sm font-medium disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
       >
         <Download className="w-4 h-4" />
         <span className="hidden sm:inline">{saving ? 'Saving…' : 'Save image'}</span>
       </button>
 
-      <div className="fixed right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
+      <div className="fixed right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col">
         {scenes.map((s, i) => (
           <button
             key={s.key}
             type="button"
             aria-label={`Go to ${s.eyebrow}`}
             onClick={() => scrollToScene(i)}
-            className={`rounded-full transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
-              i === activeIdx ? 'h-5 w-2 bg-white' : 'h-2 w-2 bg-white/35 hover:bg-white/60'
-            }`}
-          />
+            aria-current={i === activeIdx ? 'step' : undefined}
+            className="group relative grid h-6 w-6 place-items-center focus:outline-none"
+          >
+            {/* 24px hit area around an 8px dot */}
+            <span
+              className={`block w-2 rounded-full transition-[height,background-color] duration-200 ease-[var(--ease-in-out)] group-focus-visible:ring-2 group-focus-visible:ring-white/80 ${
+                i === activeIdx ? 'h-5 bg-white' : 'h-2 bg-white/40 group-hover:bg-white/70'
+              }`}
+            />
+          </button>
         ))}
       </div>
 
-      <div ref={containerRef} tabIndex={-1} className="h-full overflow-y-auto snap-y snap-mandatory scroll-smooth outline-none">
+      <div ref={containerRef} tabIndex={-1} className="h-full overflow-y-auto snap-y snap-mandatory outline-none">
         {scenes.map((s, i) => {
           const pal = PALETTES[s.palette];
           const Motif = MOTIF_ICONS[s.motif];
@@ -199,81 +211,57 @@ export default function StoryMode({ scenes, onClose, fileBase = 'FitnessWrapped'
               className="relative h-full snap-start snap-always flex items-center justify-center overflow-hidden"
               style={{ background: pal.bg }}
             >
-              {/* Accent glow */}
-              <div
-                aria-hidden
-                className="absolute inset-0 transition-opacity duration-1000 motion-reduce:transition-none"
-                style={{ background: `radial-gradient(58% 48% at 50% 40%, ${pal.glow}, transparent 70%)`, opacity: shown ? 1 : 0 }}
-              />
-
               {/* Blown-up motif — the signature: the sport/stat as ambient background art */}
               <div
                 aria-hidden
-                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:translate-x-0 sm:translate-y-0 ${corner} pointer-events-none transition-all duration-[1200ms] ease-out motion-reduce:transition-none motion-reduce:opacity-[0.14] motion-reduce:scale-100 ${
-                  shown ? 'opacity-[0.14] scale-100' : 'opacity-0 scale-110'
+                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:translate-x-0 sm:translate-y-0 ${corner} pointer-events-none transition-[opacity,scale] duration-700 ease-[var(--ease-out)] motion-reduce:transition-none motion-reduce:opacity-[0.13] motion-reduce:scale-100 ${
+                  shown ? 'opacity-[0.13] scale-100' : 'opacity-0 scale-[1.06]'
                 }`}
                 style={{ width: '92vmin', height: '92vmin', color: pal.accent }}
               >
-                <Motif className="w-full h-full" strokeWidth={1.05} />
+                <Motif className="w-full h-full" strokeWidth={1} />
               </div>
 
               {/* Legibility scrim */}
-              <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(70% 56% at 50% 50%, rgba(0,0,0,0.30), transparent 78%)' }} />
+              <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(70% 56% at 50% 50%, rgb(0 0 0 / 0.28), transparent 78%)' }} />
 
               {/* Content */}
-              <div
-                className={`relative z-10 w-full px-6 sm:px-8 transition-all duration-700 ease-out motion-reduce:transition-none ${
-                  shown
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 translate-y-6 motion-reduce:opacity-100 motion-reduce:translate-y-0'
-                }`}
-              >
+              <div className={`stage relative z-10 mx-auto w-full max-w-4xl pl-6 pr-12 sm:px-12 ${shown ? 'is-shown' : ''}`}>
+                <p className="text-base sm:text-lg font-medium" style={{ color: pal.accent }}>{s.eyebrow}</p>
                 {s.kind === 'summary' ? (
-                  <div className="mx-auto max-w-2xl text-center">
-                    <p className="uppercase font-semibold" style={{ color: pal.accent, letterSpacing: '0.28em', fontSize: 'clamp(0.7rem, 2.6vw, 0.95rem)' }}>
-                      {s.eyebrow}
-                    </p>
-                    <h2 className="mt-3 font-black text-white [text-wrap:balance]" style={{ fontSize: 'clamp(1.9rem, 8vw, 3.25rem)', letterSpacing: '-0.02em', lineHeight: 1.0 }}>
+                  <>
+                    <h2 className="display mt-3 text-white [text-wrap:balance]" style={{ fontSize: 'clamp(2.75rem, 10vw, 5rem)' }}>
                       {s.headline}
                     </h2>
-                    <div className="mt-7 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                    <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-5 border-t border-white/15 pt-6">
                       {(s.stats ?? []).map((st) => (
-                        <div key={st.label} className="rounded-2xl border border-white/15 bg-white/[0.06] px-3.5 py-3 text-left">
-                          <div className="uppercase tracking-[0.16em] text-white/55" style={{ fontSize: 'clamp(0.55rem, 1.8vw, 0.66rem)' }}>{st.label}</div>
-                          <div className="mt-1 font-bold tracking-tight text-white truncate" style={{ fontSize: 'clamp(1.1rem, 5vw, 1.55rem)' }}>{st.value}</div>
+                        <div key={st.label} className="min-w-0">
+                          <dt className="text-sm text-white/70">{st.label}</dt>
+                          <dd className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-white truncate">{st.value}</dd>
                         </div>
                       ))}
-                    </div>
-                    {s.footnote && (
-                      <p className="mt-7 text-white/75" style={{ fontSize: 'clamp(0.85rem, 3vw, 1rem)' }}>{s.footnote}</p>
-                    )}
-                  </div>
+                    </dl>
+                    {s.footnote && <p className="mt-8 text-base text-white/80">{s.footnote}</p>}
+                  </>
                 ) : (
-                  <div className="mx-auto max-w-3xl text-center">
-                    <p className="uppercase font-semibold" style={{ color: pal.accent, letterSpacing: '0.28em', fontSize: 'clamp(0.7rem, 2.6vw, 0.95rem)' }}>
-                      {s.eyebrow}
-                    </p>
-                    <h2 className="mt-5 font-black text-white [text-wrap:balance]" style={{ fontSize: 'clamp(2.85rem, 13vw, 7.5rem)', letterSpacing: '-0.02em', lineHeight: 0.95 }}>
+                  <>
+                    <h2 className="display mt-4 text-white [text-wrap:balance] break-words" style={{ fontSize: s.headline.length > 18 ? 'clamp(2.75rem, 9vw, 6rem)' : 'clamp(3.5rem, 16vw, 10rem)' }}>
                       {s.headline}
                     </h2>
                     {s.caption && (
-                      <p className="mt-6 text-white/85 [text-wrap:balance]" style={{ fontSize: 'clamp(1.05rem, 4.4vw, 1.6rem)' }}>
+                      <p className="mt-6 max-w-[36ch] text-white/90 [text-wrap:pretty]" style={{ fontSize: 'clamp(1.125rem, 3.6vw, 1.5rem)' }}>
                         {s.caption}
                       </p>
                     )}
-                    {s.footnote && (
-                      <p className="mt-7 uppercase font-medium" style={{ color: pal.accent, letterSpacing: '0.22em', fontSize: 'clamp(0.7rem, 2.4vw, 0.85rem)' }}>
-                        {s.footnote}
-                      </p>
-                    )}
-                  </div>
+                    {s.footnote && <p className="mt-6 text-base font-medium" style={{ color: pal.accent }}>{s.footnote}</p>}
+                  </>
                 )}
               </div>
 
-              {i === 0 && scenes.length > 1 && (
-                <div className="absolute bottom-10 left-1/2 -translate-x-1/2 text-white/60 motion-safe:animate-bounce">
-                  <ChevronDown className="w-6 h-6" />
-                </div>
+              {i === 0 && scenes.length > 1 && activeIdx === 0 && (
+                <p className="absolute bottom-8 left-6 sm:left-12 flex items-center gap-1.5 text-sm text-white/70">
+                  <ChevronDown className="w-4 h-4" strokeWidth={2} aria-hidden /> Scroll or press ↓
+                </p>
               )}
             </section>
           );

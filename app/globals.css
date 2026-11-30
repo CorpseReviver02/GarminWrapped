@@ -1,24 +1,75 @@
 @import "tailwindcss";
 
+/* Dashboard tokens: graphite ramp (H 250, C ≤ 0.012), one amber accent, status hues fitted to it.
+   Story mode owns its own palettes in components/StoryMode.tsx. */
+@theme {
+  --color-page: oklch(0.17 0.008 250);
+  --color-card: oklch(0.205 0.008 250);
+  --color-raised: oklch(0.255 0.009 250);
+  --color-ink: oklch(0.95 0.005 250);
+  --color-ink-2: oklch(0.82 0.01 250);
+  --color-ink-3: oklch(0.72 0.012 250);
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-accent: oklch(0.8 0.15 75);
+  --color-accent-ink: oklch(0.2 0.03 75);
+  --color-good: oklch(0.78 0.12 150);
+  --color-bad: oklch(0.72 0.13 30);
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 :root { color-scheme: dark; }
-html, body { height: 100%; }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+html, body { min-height: 100%; }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bib numerals: Archivo's condensed width, heavy. Display lines only. */
+.display {
+  font-stretch: 68%;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+}
+
+/* Press feedback on buttons, ux-animation: 0.97, 150 ms, ease-out. */
+.press {
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.press:active:not(:disabled) { transform: scale(0.97); }
+
+/* Per-digit number roll: only changed digits remount and play this. */
+@keyframes roll-up { from { transform: translateY(0.45em); opacity: 0; filter: blur(3px); } }
+@keyframes roll-down { from { transform: translateY(-0.45em); opacity: 0; filter: blur(3px); } }
+.roll-up { animation: roll-up 320ms var(--ease-out) both; }
+.roll-down { animation: roll-down 320ms var(--ease-out) both; }
+
+@keyframes fade-in { from { opacity: 0; } }
+.fade-in { animation: fade-in 200ms var(--ease-out) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .roll-up, .roll-down { animation-name: fade-in; animation-duration: 150ms; }
+  .press:active:not(:disabled) { transform: none; }
+}
+
+/* Story scene entrance (rare, choreographed): eyebrow, headline, caption, footnote 80 ms apart. */
+.stage > * {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out);
+}
+.stage.is-shown > * { opacity: 1; transform: none; }
+.stage.is-shown > :nth-child(2) { transition-delay: 80ms; }
+.stage.is-shown > :nth-child(3) { transition-delay: 160ms; }
+.stage.is-shown > :nth-child(4) { transition-delay: 240ms; }
+@media (prefers-reduced-motion: reduce) {
+  .stage > * { transform: none; transition: opacity 200ms ease; }
 }
