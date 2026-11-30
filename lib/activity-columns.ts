@@ -103,7 +103,8 @@ export function unitHintFromHeaderElev(h: string): UnitHint {
 
 export function canonicalizeActivityType(raw: string): string {
   const s = normalizeKey(raw);
-  if (/courseapied|jogging|lauf(?!band)|running|trackrunning|trailrunning|correr|corrida|laufstrecke/.test(s)) return 'Running';
+  // Obstacle course racing (Spartan, Tough Mudder) is a run with obstacles: count it as Running.
+  if (/courseapied|jogging|lauf(?!band)|running|trackrunning|trailrunning|correr|corrida|laufstrecke|obstacle/.test(s)) return 'Running';
   if (/tapis.*course|laufband|tapisroulant/.test(s)) return 'Running';
   if (/piste.*course|bahn/.test(s)) return 'Running';
   if (/cyclisme|velo|radfahren|fahrrad|biking|cycling|virtualcycling|indoorcycling|spinning|vtt|mountainbike/.test(s)) return 'Cycling';

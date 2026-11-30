@@ -76,6 +76,7 @@ check('compare 2025 prior year', cmp?.priorYear ?? 0, 2024);
 check('detect activities', detectCsvKind(raw), 'activities');
 if (existsSync('samples/Sleep25.csv')) check('detect sleep', detectCsvKind(grid('samples/Sleep25.csv')), 'sleep');
 if (existsSync('samples/Steps25.csv')) check('detect steps', detectCsvKind(grid('samples/Steps25.csv')), 'steps');
+check('OCR is a run', canonicalizeActivityType('Obstacle Course Racing'), 'Running');
 check('SkiErg label', canonicalizeActivityType('Indoor Cross Country Skiing'), 'SkiErg');
 check('SkiErg metres', normalizeDistanceToMiles('1,257', 'Indoor Cross Country Skiing', null, 'imperial').toFixed(2), '0.78');
 for (const [f, kind] of [['Activities2026YTD', 'activities'], ['Sleep2026YTD', 'sleep'], ['Steps2026YTD', 'steps']] as const) {
