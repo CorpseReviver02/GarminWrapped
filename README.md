@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://garmin-wrapped.vercel.app">
-    <img alt="Fitness Wrapped: a year of Garmin activities as one big number, a 365-day timing strip and a monthly chart" src=".github/assets/dashboard.jpg" width="760">
+    <img alt="Fitness Wrapped: a year of Garmin activities as one big number, a distance split by sport, and a 365-day strip coloured by sport" src=".github/assets/dashboard.jpg" width="760">
   </a>
 </p>
 
@@ -16,7 +16,7 @@ scene by scene and post. There's no account and no server: the files are read in
 uploaded.
 
 <p align="center">
-<img src=".github/assets/story-distance.jpg" width="32%" alt="Story mode, distance scene: 3,110 mi on a deep blue field with a route motif">
+<img src=".github/assets/story-distance.jpg" width="32%" alt="Story mode, distance scene: 3,110 mi on a blue field with a route motif">
 <img src=".github/assets/story-yoy.jpg" width="32%" alt="Story mode, comparison scene: +13% compared with 2024, on a green field">
 <img src=".github/assets/story-receipt.jpg" width="32%" alt="Story mode, the receipt: That's a wrap, with six picked stats">
 </p>
@@ -40,11 +40,17 @@ year switch and the year-over-year numbers.
 
 ## What's on the page
 
+<p align="center">
+<img src=".github/assets/chart.jpg" width="760" alt="Distance by month, each bar split into run, bike, swim and other">
+</p>
+
+Each sport keeps one colour everywhere: run is coral, bike is gold, swim is sky blue, and everything else is mint.
+
 | Section | What it shows |
 | --- | --- |
-| The big number | Distance for the year, its share of a lap around Earth, and the change against the year before |
-| Every day of the year | A 365-tick strip, one tick per day, taller for longer sessions, your best streak in amber |
-| By month | Distance per month for all sports or just Run, Bike, Swim or Other, plus pace, longest-run and busiest-month notes |
+| The big number | Distance for the year, its share of a lap around Earth, the change against the year before, and a bar splitting it by sport |
+| Every day of the year | A 365-tick strip, one tick per day, taller for longer sessions and coloured by that day's main sport, with your best streak underlined |
+| By month | Distance per month, stacked by sport, or just Run, Bike, Swim or Other, plus pace, longest-run and busiest-month notes |
 | By sport | Sessions, distance, time and pace or speed for each sport, with the longest of each |
 | Big days and details | Longest activity, biggest calorie burn, highest point, heart rate, busiest weekday |
 | Steps and sleep | Totals, averages and best and worst weeks, when you add those files |
@@ -95,7 +101,7 @@ rules.
 
 - Activity types are recognised in English and in common French, German, Spanish and Dutch labels. Anything else
   still counts, under its own name or as Other.
-- Swim distance is read as metres.
+- Swim, rowing and SkiErg distances are read as metres. Garmin calls a SkiErg session "Indoor Cross Country Skiing".
 - Export from a desktop browser: Garmin's export buttons are hard to reach on a phone.
 
 ---

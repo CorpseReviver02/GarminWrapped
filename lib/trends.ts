@@ -19,9 +19,12 @@ export type MonthlyPoint = {
   otherMi: number;         // everything else (hiking, rowing, walking, …), miles
 };
 
+export type SportKey = 'run' | 'bike' | 'swim' | 'other';
+
 export type TrendMetrics = {
   monthly: MonthlyPoint[];           // length 12, Jan..Dec
   daily: number[];                   // seconds per day of the year (365/366), index 0 = Jan 1
+  dailySport: (SportKey | null)[];   // the sport with the most time that day, null on rest days
   bestStreak: { start: number; end: number } | null; // day indices into `daily`, inclusive
   activeMonths: number;              // months with >= 1 session
   busiestMonth: { monthIdx: number; distanceMi: number; seconds: number } | null;
@@ -56,6 +59,7 @@ export function computeTrends(
   const year = firstDated ? firstDated.getFullYear() : new Date().getFullYear();
   const yearDays = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
   const daily: number[] = Array.from({ length: yearDays }, () => 0);
+  const dailyBySport: Record<SportKey, number>[] = Array.from({ length: yearDays }, () => ({ run: 0, bike: 0, swim: 0, other: 0 }));
 
   for (const row of rows) {
     const date = parseDateWithLocale(row['Date']);
@@ -73,7 +77,11 @@ export function computeTrends(
 
     const dayIdx = Math.round((Date.UTC(date.getFullYear(), mIdx, date.getDate()) - Date.UTC(year, 0, 1)) / 86400000);
     // A session of 0 s still marks the day as active.
-    if (dayIdx >= 0 && dayIdx < yearDays) daily[dayIdx] = (daily[dayIdx] ?? 0) + Math.max(seconds, 1);
+    const sport: SportKey = type === 'Running' ? 'run' : type === 'Cycling' ? 'bike' : type === 'Swimming' ? 'swim' : 'other';
+    if (dayIdx >= 0 && dayIdx < yearDays) {
+      daily[dayIdx] = (daily[dayIdx] ?? 0) + Math.max(seconds, 1);
+      dailyBySport[dayIdx]![sport] += Math.max(seconds, 1);
+    }
 
     if (type === 'Running') {
       pt.runMi += distMi;
@@ -151,9 +159,16 @@ export function computeTrends(
     }
   }
 
+  const dailySport = dailyBySport.map((d) => {
+    let best: SportKey | null = null;
+    for (const k of ['run', 'bike', 'swim', 'other'] as const) if (d[k] > 0 && (best == null || d[k] > d[best])) best = k;
+    return best;
+  });
+
   return {
     monthly,
     daily,
+    dailySport,
     bestStreak,
     activeMonths,
     busiestMonth,

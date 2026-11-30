@@ -103,13 +103,15 @@ export function unitHintFromHeaderElev(h: string): UnitHint {
 
 export function canonicalizeActivityType(raw: string): string {
   const s = normalizeKey(raw);
-  if (/courseapied|jogging|lauf(?!band)|running|trackrunning|trailrunning|correr|corrida|laufstrecke/.test(s)) return 'Running';
+  // Obstacle course racing (Spartan, Tough Mudder) is a run with obstacles: count it as Running.
+  if (/courseapied|jogging|lauf(?!band)|running|trackrunning|trailrunning|correr|corrida|laufstrecke|obstacle/.test(s)) return 'Running';
   if (/tapis.*course|laufband|tapisroulant/.test(s)) return 'Running';
   if (/piste.*course|bahn/.test(s)) return 'Running';
   if (/cyclisme|velo|radfahren|fahrrad|biking|cycling|virtualcycling|indoorcycling|spinning|vtt|mountainbike/.test(s)) return 'Cycling';
   if (/natation|schwimmen|swimming|poolswim|openwaterswimming|freibad|hallenbad/.test(s)) return 'Swimming';
   if (/aviron|rameur|rudern|rowing|rowerg|ergometer/.test(s)) return 'Rowing';
-  if (/(skierg|ski[\s-]*erg|ergomet)/.test(s)) return 'SkiErg';
+  // Garmin logs a SkiErg as "Indoor Cross Country Skiing", with distance in metres.
+  if (/(skierg|ski[\s-]*erg|ergomet|indoorcrosscountryski)/.test(s)) return 'SkiErg';
   if (/marche|spaziergang|gehen|walking|walk/.test(s)) return 'Walking';
   if (/randonnee|randonn|wanderung|hiking|hike|bergsteigen|alpine/.test(s)) return 'Hiking';
   if (/musculation|renforcement|krafttraining|kraft|strength|weights|haltern|weighttraining|functional|hiit/.test(s)) return 'Strength Training';

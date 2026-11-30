@@ -3,7 +3,8 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import Papa from 'papaparse';
-import { buildActivityIndexMap, unitHintFromHeaderDistance, unitHintFromHeaderElev, mapActivityRowsByIndex } from '../lib/activity-columns';
+import { buildActivityIndexMap, unitHintFromHeaderDistance, unitHintFromHeaderElev, mapActivityRowsByIndex, canonicalizeActivityType } from '../lib/activity-columns';
+import { normalizeDistanceToMiles } from '../lib/normalize';
 import { partitionByYear, compareYears } from '../lib/compare';
 import { computeMetrics } from '../lib/metrics';
 import { computeTrends } from '../lib/trends';
@@ -66,6 +67,7 @@ for (const year of [2024, 2025]) {
   check(`${year} sport toggle`, sports, want.sports!);
   check(`${year} strip streak = metrics streak`, t.bestStreak ? t.bestStreak.end - t.bestStreak.start + 1 : 0, want.streak!);
   check(`${year} strip active days = distinct dates`, t.daily.filter((s) => s > 0).length, new Set(yr.map((r) => parseDateWithLocale(r['Date'])?.toDateString())).size);
+  check(`${year} every active day has a sport`, t.dailySport.filter((k) => k != null).length, t.daily.filter((s) => s > 0).length);
 }
 
 const cmp = compareYears(rows, 'imperial', hints, 2025);
@@ -74,6 +76,12 @@ check('compare 2025 prior year', cmp?.priorYear ?? 0, 2024);
 check('detect activities', detectCsvKind(raw), 'activities');
 if (existsSync('samples/Sleep25.csv')) check('detect sleep', detectCsvKind(grid('samples/Sleep25.csv')), 'sleep');
 if (existsSync('samples/Steps25.csv')) check('detect steps', detectCsvKind(grid('samples/Steps25.csv')), 'steps');
+check('OCR is a run', canonicalizeActivityType('Obstacle Course Racing'), 'Running');
+check('SkiErg label', canonicalizeActivityType('Indoor Cross Country Skiing'), 'SkiErg');
+check('SkiErg metres', normalizeDistanceToMiles('1,257', 'Indoor Cross Country Skiing', null, 'imperial').toFixed(2), '0.78');
+for (const [f, kind] of [['Activities2026YTD', 'activities'], ['Sleep2026YTD', 'sleep'], ['Steps2026YTD', 'steps']] as const) {
+  if (existsSync(`samples/${f}.csv`)) check(`detect ${f}`, detectCsvKind(grid(`samples/${f}.csv`)), kind);
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

@@ -44,3 +44,4 @@ dist/
 garmin-wrapped.png
 # personal Garmin exports used for validation
 samples/
+public/__samples/
