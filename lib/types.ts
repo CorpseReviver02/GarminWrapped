@@ -1,7 +1,5 @@
 // lib/types.ts — Shared domain types (no runtime code)
 
-import type React from 'react';
-
 export type CsvPrimitive = string | number | boolean | null | undefined;
 export type CsvRow = Record<string, CsvPrimitive>;
 export type UnitSystem = 'imperial' | 'metric';
@@ -65,11 +63,4 @@ export type StepsMetrics = {
   avgStepsPerDay: number;
   bestWeek: { label: string; steps: number } | null;
   worstWeek: { label: string; steps: number } | null;
-};
-
-export type StatCardProps = {
-  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-  value: string;
-  label: string;
-  helper?: string;
 };

@@ -73,7 +73,8 @@ export function computeMetrics(
 
     const date = parseDateWithLocale(row['Date']);
     if (date) {
-      const isoDay = date.toISOString().slice(0, 10);
+      // Local calendar day: toISOString() would shift evening sessions to the next UTC day and invent streaks.
+      const isoDay = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
       daySet.add(isoDay);
       if (!earliestDate || date < earliestDate) earliestDate = date;
       if (!latestDate || date > latestDate) latestDate = date;
